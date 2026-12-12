@@ -1,141 +1,96 @@
-# Awaken
+Awaken
 
-[点击切换到中文](README.md)
+[切换中文] (README_CN.md)
 
-> A local-only iOS jailbreak detection app. Three tabs, scan starts automatically on launch, 38 checks in one pass — from classic rootful jailbreaks to RootHide-grade concealment.
+A purely local iOS jailbreak environment detection app. Three tabs at the bottom; scans automatically on launch, running all 38 checks in one pass, covering everything from traditional rooted jailbreaks to RootHide-level advanced hiding.
 
-**No network requests except the optional version check; nothing is uploaded.**
-
-```
-🔵 Level C · Basic signatures      7
-🟡 Level B · Rootless & injection 16
-🔴 Level A · Deep anti-tamper     15
-```
-
-Current version **2.0.1** (build 201), bundle ID `com.awaken.detector`, minimum iOS 16.0.
+Makes no network requests and uploads no data, except for "Check for Updates."
 
 ---
 
-## Features
+Features
 
-- **Scan on launch** — full C+B+A run starts automatically, no level picking, no button
-- **Single card** — the card shows “Scanning…”, the current check, a progress bar and percentage; when done it becomes 😋 Perfect device! / 😢 Anomalies found
-- **The list is the result** — tap the card to open the list, green dot = pass, red dot = fail, expand for rationale, bypass and evidence, plus per-item retest
-- **Device card** — model, device name, system, arch, memory, cores, storage, native resolution, region/language, timezone, boot time, image count, mounts, processes, RWX pages, csflags, biometry, App Attest, app version
-- **Three escalating levels** — C catches classic jailbreaks fast; B targets rootless (`/var/jb`) and injection frameworks; A fights RootHide-style “per-process isolation + hook camouflage”
-- **API cross-validation** — the same fact is queried through `libc` and a raw `syscall`; disagreement exposes a hook
-- **Timing attack** — `mach_absolute_time` sampling; return values can be faked, latency cannot
-- **IMP attribution** — key selector IMPs are resolved with `dladdr` to see whether they were redirected into a jailbreak dylib
-- **Image origin whitelist** — every loaded image must live under system paths, preboot or the app container; a dylib in a writable directory stands out even after renaming
-- **Mach-O self-check** — parses `__TEXT` protection and `LC_MAIN` directly, bypassing the dyld API
-- **Zero third-party dependencies** — SwiftUI + Darwin + DeviceCheck only
-- **Report export** — plain text / JSON / summary, copied to the clipboard and pushed to the share sheet
-- **Bilingual** — all 38 names, rationales and bypass notes exist in Chinese and English, switchable at runtime
-- **System info page** — dumps the raw sysctl / csops / lstat-vs-syscall / mount / process values behind every verdict
-- **All low-level calls in a C shim** — `fork`, `ptrace`, `_dyld_*`, `getfsstat` are unavailable or hard to sign from Swift, so they live in `AwakenShim.c`
+· Device info card: model, device name, OS, architecture, memory, cores, storage, resolution, region/language, time zone, boot time, image count, mount points, process count, RWX pages, csflags, biometrics, App Attest, app version
+· Three-tier escalation: Level C quickly identifies traditional jailbreaks; Level B targets rootless (/var/jb) and injection frameworks; Level A specifically counters RootHide-style "process-level isolation + hook camouflage"
+· API cross-validation: the same semantics go through two paths — libc and raw syscall — and any inconsistent result exposes hooking
+· Timing attack detection: samples with mach_absolute_time; return values can be forged, but timing cannot
+· IMP provenance validation: takes the IMP of key selectors and reverse-looks it up via dladdr to determine whether the method has been redirected to a dylib under a jailbreak path
+· Image origin whitelist: injected libraries must reside in system directories, preboot, or the app container; anything in a writable directory is exposed
+· Mach-O segment self-check: directly parses __TEXT permissions and the LC_MAIN entry, bypassing dyld APIs
+· Zero third-party dependencies: pure SwiftUI + Darwin + DeviceCheck
+· Report export: plain text / JSON / summary formats; tap to copy to clipboard and bring up the system share sheet
+· Bilingual Chinese/English: names, principles, and bypass notes for all 38 checks are fully bilingual; switch at runtime without restarting
+· System info diagnostics page: lists raw return values from all underlying sources the checks rely on (sysctl / csops / lstat-vs-syscall / mount table / process table)
+· All low-level work goes through a C shim: fork / ptrace / _dyld_* / getfsstat are marked unavailable in Swift or have signatures hard to align, so they are uniformly wrapped by AwakenShim.c
 
 ---
 
-## Detection Matrix
+Detection Matrix
 
-### 🔵 Level C · Basic signatures (7)
+ID Check Implementation Notes
+C1 Filesystem blacklist lstat + FileManager double-check 48 characteristic paths (Cydia / Sileo / ssh / apt / Substrate / /var/jb, etc.)
+C2 URL Scheme probing canOpenURL checks 9 schemes such as cydia / sileo / filza / zbra / trollstore
+C3 Sandbox escape and process creation Writes probes to /private, /var/jb, /usr/lib; creates a child process via syscall(SYS_fork)
+C4 Environment variable audit 8 variables including DYLD_INSERT_LIBRARIES / DYLD_FRAMEWORK_PATH, checking for non-system paths
+C5 Simulator and hardware fingerprint TARGET_OS_SIMULATOR + hw.machine + biometric hardware presence
+C6 Region and system consistency Region code validity, contradictory region/language combinations, time zone matching
+C7 Parent process chain validation getppid() should be launchd; parent being debugserver / jailbreakd / frida is anomalous
+B1 Rootless path probing Raw SYS_lstat probes 10 rootless mount points + getfsstat mount table scan
+B2 Injection framework scan _dyld_image_count traversal matching 16 signatures such as ElleKit / MobileSubstrate / Substitute / libhooker / systemhook / TweakLoader
+B3 UI tampering detection Takes IMPs of 8 key selectors such as UIApplication / UIView / UISwitch / UIWindow, and uses dladdr to trace the source image
+B4 Debugging and anti-injection sysctl P_TRACED + Frida ports + gum_* symbols; does not call PT_DENY_ATTACH (which would change its own debug state)
+B5 RWX memory segments vm_region_64 traversal to pick out W+X pages not belonging to any loaded image
+B6 Process chain detection sysctl KERN_PROC_ALL pulls the full process table and matches 19 signatures such as jailbreakd / linjector / frida-server / dropbear
+B7 Symbolic link residue lstat (no follow) checks whether /var/jb, /.jbroot, etc. are symbolic links, and readlink reads the target
+B8 Permission anomaly detection Takes errno per path, distinguishing "does not exist (ENOENT)" from "exists but denied (EACCES/EPERM)"
+B9 Scheme declaration self-check Checks whether LSApplicationQueriesSchemes covers 10 jailbreak schemes, marking C2's blind spots
+B10 Binary encryption status Reads cryptid from LC_ENCRYPTION_INFO_64; 1 = App Store distribution, 0 = self-signed / enterprise-signed / TrollStore
+B11 Dynamic library count baseline Counts loaded images; >700 indicates bulk injection, <90 indicates a trimmed environment
+B12 Local service ports Scans 22 / 1337 / 4444 / 8080 / 9090 / 31337 / 27042-27044
+B13 Injection filtering inconsistency Mount table has /var/jb, but dyld has no ellekit/substrate
+B14 Bypass tweak signatures Matches 14 signatures such as noJailbreak / Shadow / Choicy / HBIDHook / Liberty / vnodebypass / A-Bypass / FlyJB
+B15 Image origin whitelist Loaded images must be in system directories, preboot, or the app container; dylibs under /Library, /var/mobile, /tmp, /var/jb are all suspicious
+B16 Jailbreak daemon files Enumerates LaunchDaemons / LaunchAgents and matches filenames such as cydia, substrate, ellekit, dopamine
+A1 API cross-validation Compares lstat (libc) vs SYS_lstat (raw syscall) return values / inode / file type, plus a third cross-check with FileManager
+A2 Code signing and TrustCache csops(CS_OPS_STATUS) reads csflags; checks whether CS_VALID is set and whether CS_HARD/CS_KILL have been stripped
+A3 Kernel state probing kern.bootargs checks amfi_get_out_of_my_way / cs_enforcement_disable; getfsstat checks for anomalous mounts
+A4 Timing attack detection mach_absolute_time samples 400 times per path; jailbreak paths taking >6x or <0.10x are flagged suspicious
+A5 Anti-tampering and pointer integrity Whether key API function addresses still lie within legitimate images (inline hooking / PAC forgery), cross-validated with dladdr
+A6 App Attest integrity DCAppAttestService.generateKey; skipped when entitlement is absent
+A7 Mount point depth analysis getfsstat + statfs check root filesystem writability, /System/Library mount flags, and abnormal total mount count
+A8 Image path consistency Resolves the same image separately via _dyld_get_image_name and dladdr and compares whether paths diverge
+A9 csops integrity Calls csops(CS_OPS_STATUS) 3 times in a row; unstable return values indicate hooking; CS_VALID must be set
+A10 Mach-O self-check Bypasses _dyld_* and directly parses LC_LOAD_DYLIB in the main binary's load commands, cross-checking against the dyld view
+A11 Entitlements validation SecTask reads application-identifier / get-task-allow / platform-application
+A12 Tweak list integrity TweakInject directory exists but zero tweaks are loaded
+A13 RootHide path entropy Computes Shannon entropy for mount points containing jb; >4.3 indicates randomized naming
+A14 Rootful path residue Parses LC_LOAD_DYLIB of each dylib to find old paths such as /Library/MobileSubstrate
+A15 Main binary segment and entry validation Parses __TEXT initprot/maxprot and the LC_MAIN entry offset to detect writable code segments or out-of-range entries
 
-| ID | Check | Implementation |
-|---|---|---|
-| C1 | Filesystem blocklist | `lstat` + `FileManager` over 48 signature paths (Cydia, Sileo, ssh, apt, Substrate, `/var/jb`, …) |
-| C2 | URL scheme probe | `canOpenURL` against cydia / sileo / filza / zbra / trollstore and 4 more |
-| C3 | Sandbox escape & fork | Write probes into `/private`, `/var/jb`, `/usr/lib`; `syscall(SYS_fork)` a child process |
-| C4 | Environment audit | 8 variables incl. `DYLD_INSERT_LIBRARIES` / `DYLD_FRAMEWORK_PATH`, flagged when pointing outside system paths |
-| C5 | Simulator & hardware | `TARGET_OS_SIMULATOR` + `hw.machine` + biometry hardware presence |
-| C6 | Region consistency | Region code validity, contradictory region/language pairs, timezone mismatch |
-| C7 | Parent process chain | `getppid()` should be launchd; debugserver / jailbreakd / frida as parent is a hit |
+Settings
 
-### 🟡 Level B · Rootless & injection (16)
-
-| ID | Check | Implementation |
-|---|---|---|
-| B1 | Rootless paths | Raw `SYS_lstat` over 10 rootless mount points + `getfsstat` mount table scan |
-| B2 | Injection framework scan | `_dyld_image_count` walk matching ElleKit / MobileSubstrate / Substitute / libhooker / systemhook / TweakLoader and 10 more |
-| B3 | UI tampering | Resolve IMPs for 8 key selectors (`UIApplication`, `UIView`, `UISwitch`, `UIWindow`, …) and `dladdr` their origin |
-| B4 | Debug & anti-injection | `sysctl P_TRACED` + Frida ports + `gum_*` symbols; deliberately does not call `PT_DENY_ATTACH` |
-| B5 | RWX memory | `vm_region_64` walk, W+X pages not owned by any loaded image |
-| B6 | Process chain | `sysctl KERN_PROC_ALL`, matching jailbreakd / linjector / frida-server / dropbear and 15 more |
-| B7 | Symlink residue | `lstat` without following on `/var/jb`, `/.jbroot`, … then `readlink` the target |
-| B8 | Permission anomaly | Per-path `errno`: distinguish ENOENT from EACCES/EPERM |
-| B9 | Scheme declaration | Checks `LSApplicationQueriesSchemes` covers the 10 jailbreak schemes, exposing C2 blind spots |
-| B10 | Binary encryption | Reads `LC_ENCRYPTION_INFO_64.cryptid`: 1 = App Store, 0 = self-signed / enterprise / TrollStore |
-| B11 | Image count baseline | >700 loaded images implies bulk injection, <90 implies a trimmed environment |
-| B12 | Local service ports | 22 / 1337 / 4444 / 8080 / 9090 / 31337 / 27042-27044 |
-| B13 | Injection inconsistency | Mount table has `/var/jb` but dyld has neither ellekit nor substrate |
-| B14 | Bypass tweak signatures | noJailbreak / Shadow / Choicy / HBIDHook / Liberty / vnodebypass / A-Bypass / FlyJB and 6 more |
-| B15 | Image origin whitelist | Loaded images must be under system dirs, preboot or the app container; `/Library`, `/var/mobile`, `/tmp`, `/var/jb` dylibs are suspect |
-| B16 | Jailbreak daemons | Enumerates LaunchDaemons / LaunchAgents for cydia, substrate, ellekit, dopamine, … |
-
-### 🔴 Level A · Deep anti-tamper (15)
-
-| ID | Check | Implementation |
-|---|---|---|
-| A1 | API cross-validation | `lstat` (libc) vs `SYS_lstat` (raw syscall) on return value / inode / file type, plus a third `FileManager` pass |
-| A2 | Code signing & TrustCache | `csops(CS_OPS_STATUS)`; `CS_VALID` must be set, `CS_HARD`/`CS_KILL` must not be stripped |
-| A3 | Kernel state | `kern.bootargs` for `amfi_get_out_of_my_way` / `cs_enforcement_disable`; `getfsstat` for odd mounts |
-| A4 | Timing attack | 400 samples per path; jailbreak path >6x or <0.10x of baseline is suspicious |
-| A5 | Pointer integrity | Function addresses of key APIs must still belong to a legitimate image (inline hook / PAC forgery) |
-| A6 | App Attest | `DCAppAttestService.generateKey`; skipped without the entitlement |
-| A7 | Mount analysis | `getfsstat` + `statfs` for root writability, `/System/Library` flags, abnormal mount count |
-| A8 | Image path consistency | Same image resolved via `_dyld_get_image_name` and `dladdr`, paths compared |
-| A9 | csops stability | 3 consecutive `csops(CS_OPS_STATUS)` calls must agree; `CS_VALID` must be set |
-| A10 | Mach-O self-check | Parses `LC_LOAD_DYLIB` from the main binary, bypassing `_dyld_*`, and cross-checks the dyld view |
-| A11 | Entitlements | `SecTask` for `application-identifier` / `get-task-allow` / `platform-application` |
-| A12 | Tweak list integrity | TweakInject directory exists but zero tweaks loaded |
-| A13 | RootHide path entropy | Shannon entropy of `jb`-containing mount names, >4.3 implies randomized naming |
-| A14 | Rootful residue | Parses each dylib's `LC_LOAD_DYLIB` for `/Library/MobileSubstrate` and similar legacy paths |
-| A15 | Main binary segments & entry | Parses `__TEXT` initprot/maxprot and `LC_MAIN` entry offset; flags writable code pages or out-of-range entry |
+Entry Content
+Injected Libraries Enumerates all loaded dylibs, classifies them into 6 categories by origin, with jailbreak injections highlighted in red at the top
+History Automatically archives each scan (up to 60), can compare with the previous record of the same level, marking newly failed / recovered items
+Red Team Self-Test Actively replaces its own IMP to verify B3 sensitivity; counts injected library visibility
+Compare Paste reports from two devices and compare item by item to find each one's unique failures
 
 ---
 
-## Interface
+Installation
 
-Three tabs — **Detection / Settings / About** — over a purple gradient that fades to black at the top.
-
-### Detection
-
-- Full scan (**38 checks**, C+B+A) starts **automatically** on launch
-- The card shows `Scanning…` → current check → progress bar + percentage + `done/38`
-- On completion: `😋 Perfect device!` or `😢 Anomalies found`, with pass / fail / duration below
-- **Tap the card** for the list: green dots pass, red dots fail; expand any row for rationale, bypass and evidence, or retest that single item
-- The device card sits below, with a refresh control
-
-### Settings
-
-| Entry | Content |
-|---|---|
-| Loaded images | Every loaded dylib grouped into 6 origins; jailbreak injections in red on top |
-| History | Auto-archived per scan (60 max), diff against the previous record of the same level |
-| Red team | Rewrites its own IMPs to prove B3 sensitivity; reports injection visibility |
-| Compare | Paste two device summaries and diff their exclusive failures |
-
-### About
-
-Large icon → name → language → author GitHub → version (tap to check for updates) → license (MIT) → Admin.
-
-The Admin row **only appears after activation**. Activation lives in **Settings → Compare**: device A takes `Yesadminpassword=`, device B takes the activation key, then run the compare. Deactivate by changing device A to `Noadminpassword=`.
-
----
-
-## Installation
-
-### Option 1: deb (jailbroken device, recommended)
+Method 1: deb (jailbroken devices, recommended)
 
 ```bash
 dpkg -i Awaken.deb
 ```
 
-`postinst` runs:
+postinst automatically performs:
 
 ```bash
-ldid -S /var/jb/Applications/Awaken.app/Awaken
+ldid -S /var/jb/Applications/Awaken.app/Awaken   # ad-hoc signing
 chown -R root:wheel /var/jb/Applications/Awaken.app
-uicache -p /var/jb/Applications/Awaken.app
+uicache -p /var/jb/Applications/Awaken.app      # refresh icon
 ```
 
 Uninstall:
@@ -144,7 +99,7 @@ Uninstall:
 dpkg -r com.awaken.detector
 ```
 
-### Option 2: ipa (TrollStore / self-signing)
+Method 2: ipa (TrollStore / self-signing)
 
 ```bash
 unzip -o Awaken.ipa -d /tmp/awaken
@@ -154,193 +109,154 @@ ldid -S /var/jb/Applications/Awaken.app/Awaken
 uicache -p /var/jb/Applications/Awaken.app
 ```
 
-Or hand the ipa straight to TrollStore.
+Or simply hand the ipa to TrollStore.
 
-> Installing an unsigned ipa with the system installer fails by design — iOS only accepts signed apps.
-
----
-
-## Build
-
-### GitHub Actions (recommended)
-
-Pushing to `main` triggers `.github/workflows/build-ipa.yml`:
-
-- runner `macos-15` (`macos-12` is retired; queued runs are cancelled after 24h)
-- XcodeGen → unsigned Release `xcodebuild` → bundle validation → IPA → artifact upload
-- artifact `Awaken-unsigned-ipa` (30 days) plus dSYM
-
-### Codemagic
-
-The `awaken-unsigned-ipa` workflow in `codemagic.yaml` produces `Awaken.ipa` and `Awaken.deb`; the DEB step is `ignore_failure` so the IPA always lands.
-
-### Local
-
-```bash
-brew install xcodegen
-./build.sh          # Awaken.xcodeproj → Release → Awaken.ipa
-```
+An unsigned ipa will fail when tapping "Install" in the system installer — this is normal, as iOS only accepts signed apps.
 
 ---
 
-## Report export
+Report Export
 
-Three buttons at the bottom of the list; each **writes the clipboard immediately** and opens the share sheet:
+There are three buttons at the bottom of the list page; tapping them immediately writes to the clipboard and brings up the system share sheet:
 
-| Format | Content |
-|---|---|
-| Full report | Time / device / system / level / risk score / per-item ID, name, weight, evidence, rationale, bypass |
-| JSON | Structured items array, one object per check |
-| Summary | Failures and evidence only, chat-friendly |
-
-```
-Awaken · 🔴 Level A · Deep anti-tamper · 23/100 Low risk
-iPhone X (iPhone10,3) / iOS 16.7.8
-Passed 35 / Failed 3
-
-❌ B1 Rootless paths
-   /var/jb, /var/jb/usr, /var/jb/usr/lib
-❌ B10 Binary encryption
-   Mach-O not encrypted (cryptid=0, non-App-Store distribution)
-```
-
-The JSON `version` field comes from `CFBundleShortVersionString`, so it can never drift from the app version.
+Format Content
+Full report Time / device / OS / level / risk score / each item's ID, name, weight, evidence, principle, bypass
+JSON Structured data, one entry per check in the items array, suitable for programmatic processing
+Summary Condensed version listing only failed items and evidence, suitable for pasting into chat
 
 ---
 
-## Single-item retest
+Single-Item Retest
 
-Expand any ❌ row and tap “Retest this item”. Only that check reruns, the report and risk score update in place — no second full pass.
+Expand any ❌ item and there is a "Retest this item" button at the bottom. It reruns only the current item, updating the report in place and recalculating the score without a full rescan.
 
-Useful after changing the environment (killing Frida, removing a tweak) when you don't want to wait for all 38 checks.
-
----
-
-## Risk scoring
-
-All 38 checks carry weights (**552 total**); hits are scaled to a 0–100 risk score:
-
-| Score | Level | Meaning |
-|---|---|---|
-| 0 | Safe | No hits |
-| 1–25 | Low | Only basic signatures, e.g. leftover paths |
-| 26–50 | Medium | Injection or debugging traces present |
-| 51–75 | High | Several deep checks hit at once |
-| 76–100 | Critical | Widespread low-level inconsistency, typical RootHide |
-
-| ID | Weight | ID | Weight | ID | Weight |
-|---|---|---|---|---|---|
-| C1 | 8 | B1 | 12 | A1 | 25 |
-| C2 | 6 | B2 | 15 | A2 | 20 |
-| C3 | 15 | B3 | 18 | A3 | 15 |
-| C4 | 10 | B4 | 12 | A4 | 22 |
-| C5 | 5 | B5 | 15 | A5 | 25 |
-| C6 | 6 | B6 | 10 | A6 | 10 |
-| C7 | 8 | B7 | 12 | A7 | 20 |
-| — | — | B8 | 15 | A8 | 22 |
-| — | — | B9 | 1 | A9 | 18 |
-| — | — | B10 | 1 | A10 | 24 |
-| — | — | B11 | 8 | A11 | 22 |
-| — | — | B12 | 10 | A12 | 20 |
-| — | — | B13 | 14 | A13 | 24 |
-| — | — | B14 | 12 | A14 | 22 |
-| — | — | B15 | 18 | A15 | 20 |
-| — | — | B16 | 12 | — | — |
-
-> The verdict is still “any hit = 😢”; the score only expresses severity.
+Suitable scenario: after changing the environment (disabling Frida, uninstalling a tweak), you want to confirm the change in a particular item without waiting for all 38 checks to finish.
 
 ---
 
-## Bypass hints
+Risk Scoring
 
-Every ❌ row also shows a **bypass** line, describing what it takes to fool that class of check:
+The 38 checks each have a weight (totaling 552 points); hit weights are proportionally converted into a 0–100 risk score:
+
+Score Level Meaning
+0 Safe No items hit
+1–25 Low risk Only basic signatures hit (e.g., residual file paths)
+26–50 Medium risk Injection or debugging traces present
+51–75 High risk Multiple deep checks hit simultaneously
+76–100 Extremely high risk Underlying state comprehensively inconsistent, typical RootHide signatures
+
+ID Weight ID Weight ID Weight
+C1 8 B1 12 A1 25
+C2 6 B2 15 A2 20
+C3 15 B3 18 A3 15
+C4 10 B4 12 A4 22
+C5 5 B5 15 A5 25
+C6 6 B6 10 A6 10
+C7 8 B7 12 A7 20
+— — B8 15 A8 22
+— — B9 1 A9 18
+— — B10 1 A10 24
+— — B11 8 A11 22
+— — B12 10 A12 20
+— — B13 14 A13 24
+— — B14 12 A14 22
+— — B15 18 A15 20
+— — B16 12 — —
+
+The verdict still follows "any hit = 😢"; scoring is only used to express severity.
+
+---
+
+Bypass Notes
+
+After expanding each ❌ item, in addition to the principle and evidence, a Bypass line is shown — explaining what it usually takes to fool that class of detection:
 
 ```
-❌ API cross-validation failed
-   Rationale  The same path is queried via lstat and SYS_lstat, comparing return value / inode / type…
-   Bypass     Requires hooking both libc and the raw syscall with identical results — easy to break
+❌ API cross-validation check failed
+   Principle  The same path is queried separately via lstat and SYS_lstat, comparing return values / inode / type...
+   Bypass     Must hook both libc and the raw syscall with completely consistent results, very easy to expose
    Evidence   /var/jb: lstat=0 raw=0, inode/type mismatch
 ```
 
-That makes the result informative at a glance: which checks are hard (A5 needs a full forged pointer chain) and which are soft (C2 disappears when the tool app is removed).
+At a glance you can tell which items are "hard checks" (e.g., A5 requires fully forging the pointer chain) and which are merely "soft signatures" (e.g., C2 disappears once the tool app is uninstalled).
 
 ---
 
-## Known limitations
+Known Limitations
 
-1. **A6 App Attest** needs `com.apple.developer.devicecheck.appattest-environment` from a paid account; under free signing the check is skipped
-2. **C2 URL schemes** must be declared in `LSApplicationQueriesSchemes`, otherwise `canOpenURL` is always false
-3. **A4 timing** is load-sensitive; thresholds 6x / 0.10x may need tuning for heavily loaded devices
-4. **C7 parent process** fires under Xcode debugging (parent is debugserver) — expected
-5. **B15 whitelist** flags enterprise frameworks living under `/Library`, which is the intended writable-directory verdict
-6. **B10 encryption** only reflects distribution: TrollStore / self-signed installs are always `cryptid=0`, hence weight 1
-7. Results are indicative; **a single anomaly does not prove compromise** — judge by the overall hit count
+1. A6 App Attest requires the com.apple.developer.devicecheck.appattest-environment entitlement from a paid developer account; this item is automatically skipped in free-signing environments
+2. C2 URL Scheme must be declared in Info.plist under LSApplicationQueriesSchemes, otherwise canOpenURL is always false
+3. A4 Timing attack depends on device load and may produce false positives under high load; the 6x / 0.10x thresholds can be adjusted for the actual environment
+4. C7 Parent process is debugserver when debugging in Xcode and will hit; this is expected behavior
+5. B15 Image whitelist will hit enterprise frameworks placed under /Library, which is expected for injection into a writable directory
+6. B10 Encryption status only reflects the distribution method; TrollStore / self-signed installs always have cryptid=0, so its weight is only 1
+7. Detection results are for reference only; a single anomaly does not necessarily mean the environment has been compromised — judge based on the overall number of hits
 
 ---
 
-## Project structure
+Directory Structure
 
 ```
 Awaken/
-├── project.yml                      # XcodeGen definition
-├── build.sh                         # local one-shot build
-├── codemagic.yaml                   # Codemagic CI (deb + ipa)
+├── project.yml                      # XcodeGen project definition
+├── build.sh                         # Local one-click build
+├── codemagic.yaml                   # Codemagic CI (produces deb + ipa)
 ├── .github/workflows/build-ipa.yml  # GitHub Actions
 ├── LICENSE                          # MIT
 └── Awaken/
-    ├── AwakenApp.swift              # entry point + transparent tab bar
-    ├── Info.plist                   # includes LSApplicationQueriesSchemes
-    ├── AwakenShim.h / .c            # syscall / ptrace / dyld / process table / Mach-O
+    ├── AwakenApp.swift              # Entry point + transparent TabBar appearance
+    ├── Info.plist                   # Includes LSApplicationQueriesSchemes
+    ├── AwakenShim.h / .c            # syscall / ptrace / dyld / process table / Mach-O wrappers
     ├── Awaken-Bridging-Header.h
     ├── Assets.xcassets/
-    │   ├── AppIcon.appiconset/      # 1024 purple-A icon
-    │   └── AppIconImage.imageset/   # large icon on the About page
+    │   ├── AppIcon.appiconset/      # Purple A icon 1024
+    │   └── AppIconImage.imageset/   # Large icon for About page
     ├── Detector/
-    │   ├── Models.swift             # model + aggregation + risk score
-    │   ├── LevelC.swift             # 🔵 7 checks
-    │   ├── LevelB.swift             # 🟡 16 checks
-    │   ├── LevelA.swift             # 🔴 15 checks
-    │   ├── ScanEngine.swift         # scheduling (full / single retest)
-    │   ├── DylibScanner.swift       # loaded image enumeration and grouping
-    │   ├── HistoryStore.swift       # history + weights/bypass metadata
-    │   ├── RedTeam.swift            # self-tamper and injection visibility
-    │   ├── ReportExport.swift       # text / JSON / summary export
-    │   ├── DeviceSummary.swift      # device card data
-    │   ├── L10n.swift               # bilingual strings
-    │   └── DetectorTextEN.swift     # English rationales and bypasses
+    │   ├── Models.swift             # Check models + result aggregation + risk scoring
+    │   ├── LevelC.swift             # 🔵 7 items
+    │   ├── LevelB.swift             # 🟡 16 items
+    │   ├── LevelA.swift             # 🔴 15 items
+    │   ├── ScanEngine.swift         # Scan scheduling (full / single-item retest)
+    │   ├── DylibScanner.swift       # Loaded image enumeration and classification
+    │   ├── HistoryStore.swift       # History + weight/bypass metadata
+    │   ├── RedTeam.swift            # Self-tampering and injection visibility tests
+    │   ├── ReportExport.swift       # Report export (text / JSON / summary)
+    │   ├── DeviceSummary.swift      # Device info collection for detection page
+    │   ├── L10n.swift               # Chinese/English bilingual
+    │   └── DetectorTextEN.swift     # English principles and bypass notes
     └── Views/
-        ├── ContentView.swift        # three-tab container
-        ├── DetectView.swift         # single card + progress + device card
-        ├── ResultListView.swift     # result list (dots + expansion)
-        ├── SettingsView.swift       # images / history / red team / compare
-        ├── AboutView.swift          # icon / language / update / Admin
-        ├── LicenseView.swift        # full MIT text
-        ├── DylibListView.swift
-        ├── HistoryView.swift
-        ├── RedTeamView.swift
-        ├── SystemInfoView.swift
-        ├── CompareView.swift        # compare + Admin activation
-        ├── AwakenTheme.swift        # gradients and card styling
-        └── SharedFooter.swift
+        ├── ContentView.swift        # Bottom three-tab container
+        ├── DetectView.swift         # Single-card scan + progress + device info
+        ├── ResultListView.swift     # Check list (green/red dots + expand)
+        ├── SettingsView.swift       # Injected libraries / history / red team / compare
+        ├── AboutView.swift          # Icon / language / version check / Admin
+        ├── LicenseView.swift        # Full MIT license text
+        ├── DylibListView.swift      # Injected library list
+        ├── HistoryView.swift        # History and change comparison
+        ├── RedTeamView.swift        # Red team self-test
+        ├── SystemInfoView.swift     # System info diagnostics
+        ├── CompareView.swift        # Two-device report comparison + Admin activation
+        ├── AwakenTheme.swift        # Purple gradient / card styles
+        └── SharedFooter.swift       # Global attribution
 ```
 
 ---
 
-## Requirements
+Requirements
 
-- iOS **16.0+**
-- Build: Xcode 16+ / XcodeGen 2.4x+
-- CI: GitHub Actions `macos-15` or Codemagic `mac_mini_m2`
-- Tested on Dopamine3 arm64
-
----
-
-## Disclaimer
-
-For **security research and checking devices you own**. Results are not a security verdict; do not audit devices without permission.
+· iOS 16.0+
+· Build: Xcode 16+ / XcodeGen 2.4x+
+· CI: GitHub Actions macos-15 or Codemagic mac_mini_m2
+· Test environment: Dopamine3 arm64
 
 ---
 
-## License
+Disclaimer
 
-MIT — see [LICENSE](LICENSE).
+This project is intended solely for security research and detection on owned device environments. Detection results do not constitute any security conclusion; do not use for unauthorized device auditing.
+
+---
+
+License
+
+Awaken is licensed under the [MIT License] (LICENSE)
