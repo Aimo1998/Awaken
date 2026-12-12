@@ -6,21 +6,10 @@
 
 **除「检查更新」外不发起任何网络请求，不上传任何数据。**
 
-```
-🔵 C 级 · 基础特征            7 项
-🟡 B 级 · 现代无根与注入      16 项
-🔴 A 级 · 深度对抗与底层校验  15 项
-```
-
-当前版本 **2.0.1**（build 201），Bundle ID `com.awaken.detector`，最低 iOS 16.0。
-
 ---
 
 ## 特性
 
-- **打开即扫**：启动自动跑全量 C+B+A，不需要选等级、不需要点按钮
-- **单卡片承载**：圆角卡片内显示「检测中…」、当前检测项、进度条与百分比；完成后变成 😋 完美的设备！/ 😢 发现异常
-- **名单即结果**：点击卡片进入名单，绿点通过、红点异常，展开看原理、绕过、证据，并支持单项重测
 - **设备信息卡**：机型、设备名、系统、架构、内存、核心、存储、分辨率、区域语言、时区、启动时间、映像数、挂载点、进程数、RWX 页、csflags、生物识别、App Attest、App 版本
 - **三级递进**：C 级快速识别传统越狱；B 级针对 rootless（`/var/jb`）与注入框架；A 级专门对抗 RootHide 那类「进程级隔离 + Hook 伪装」
 - **API 交叉验证**：同一语义走 `libc` 与裸 `syscall` 两条路，结果不一致即暴露 Hook
@@ -38,8 +27,6 @@
 
 ## 检测项矩阵
 
-### 🔵 C 级 · 基础特征（7 项）
-
 | ID | 检测项 | 实现要点 |
 |---|---|---|
 | C1 | 文件系统黑名单 | `lstat` + `FileManager` 双查 48 个特征路径（Cydia / Sileo / ssh / apt / Substrate / `/var/jb` 等） |
@@ -49,11 +36,6 @@
 | C5 | 模拟器与硬件指纹 | `TARGET_OS_SIMULATOR` + `hw.machine` + 生物识别硬件存在性 |
 | C6 | 区域与系统一致性 | 区域码合法性、区域/语言矛盾组合、时区是否匹配 |
 | C7 | 父进程链校验 | `getppid()` 应为 launchd；父进程是 debugserver / jailbreakd / frida 即异常 |
-
-### 🟡 B 级 · 现代无根与注入（16 项）
-
-| ID | 检测项 | 实现要点 |
-|---|---|---|
 | B1 | 无根路径探测 | 裸 `SYS_lstat` 探 10 个 rootless 挂载点 + `getfsstat` 挂载表扫描 |
 | B2 | 注入框架扫描 | `_dyld_image_count` 遍历，匹配 ElleKit / MobileSubstrate / Substitute / libhooker / systemhook / TweakLoader 等 16 个特征 |
 | B3 | UI 篡改检测 | 取 `UIApplication` / `UIView` / `UISwitch` / `UIWindow` 等 8 个关键 selector 的 IMP，`dladdr` 反查来源映像 |
@@ -70,11 +52,6 @@
 | B14 | 屏蔽插件特征 | 匹配 noJailbreak / Shadow / Choicy / HBIDHook / Liberty / vnodebypass / A-Bypass / FlyJB 等 14 个 |
 | B15 | 映像来源白名单 | 已加载映像必须位于系统目录、preboot 或 App 容器，`/Library`、`/var/mobile`、`/tmp`、`/var/jb` 下的 dylib 一律可疑 |
 | B16 | 越狱守护进程文件 | 列举 LaunchDaemons / LaunchAgents，匹配 cydia、substrate、ellekit、dopamine 等文件名 |
-
-### 🔴 A 级 · 深度对抗与底层校验（15 项）
-
-| ID | 检测项 | 实现要点 |
-|---|---|---|
 | A1 | API 交叉验证 | `lstat`(libc) vs `SYS_lstat`(裸 syscall) 比对返回值 / inode / 文件类型，再加 `FileManager` 第三重交叉 |
 | A2 | 代码签名与 TrustCache | `csops(CS_OPS_STATUS)` 读 csflags，检查 `CS_VALID` 是否置位、`CS_HARD`/`CS_KILL` 是否被剥离 |
 | A3 | 内核状态探测 | `kern.bootargs` 查 `amfi_get_out_of_my_way` / `cs_enforcement_disable`；`getfsstat` 查异常挂载 |
@@ -91,20 +68,6 @@
 | A14 | Rootful 路径残留 | 解析各 dylib 的 `LC_LOAD_DYLIB`，找 `/Library/MobileSubstrate` 等旧路径 |
 | A15 | 主程序段与入口校验 | 解析 `__TEXT` 的 initprot/maxprot 与 `LC_MAIN` 入口偏移，检出代码段可写或入口越界 |
 
----
-
-## 界面
-
-底部三栏：**检测 / 设置 / 关于**，背景为自下而上的紫色渐变，顶部渐变到黑。
-
-### 检测
-
-- 打开 App **自动开始**全量扫描（C+B+A，共 38 项）
-- 卡片内自上而下：`检测中…` → 当前检测项名 → 进度条 + 百分比 + `已完成/38`
-- 完成后卡片变为 `😋 完美的设备！` 或 `😢 发现异常`，下方挂通过 / 异常 / 耗时
-- **点击卡片进入检测名单**：通过项绿点、异常项红点；点任意一行展开原理、绕过、证据，并可「重测此项」
-- 卡片下方是设备信息，可点右上角刷新
-
 ### 设置
 
 | 入口 | 内容 |
@@ -113,12 +76,6 @@
 | 历史 | 每次扫描自动存档（最多 60 条），可对比上一条同等级记录，标出新增失败 / 已恢复项 |
 | 红队自测 | 主动替换自身 IMP 验证 B3 灵敏度；统计注入库可见性 |
 | 对比 | 粘贴两台设备的报告，逐项对比出各自独有的失败项 |
-
-### 关于
-
-大图标 → 名称 → 语言切换 → 作者 GitHub → 当前版本（点击检查更新）→ 开源协议（MIT）→ Admin。
-
-Admin 行**仅在激活后显示**。激活方式在「设置 → 对比」：设备 A 填 `Yesadminpassword=`，设备 B 填激活密钥，点击对比即开启；关闭时把设备 A 改成 `Noadminpassword=`。
 
 ---
 
@@ -160,29 +117,6 @@ uicache -p /var/jb/Applications/Awaken.app
 
 ---
 
-## 构建
-
-### GitHub Actions（推荐）
-
-push 到 `main` 自动触发 `.github/workflows/build-ipa.yml`：
-
-- runner：`macos-15`（`macos-12` 已被 GitHub 下线，排队 24h 后会 cancelled）
-- 步骤：XcodeGen 生成 → `xcodebuild` 未签名 Release → 校验 bundle → 打包 IPA → 上传 artifact
-- 产物：`Awaken-unsigned-ipa`（30 天保留）+ dSYM
-
-### Codemagic
-
-`codemagic.yaml` 的 `awaken-unsigned-ipa` workflow 产出 `Awaken.ipa` + `Awaken.deb`，DEB 步骤设为 `ignore_failure`，保证 IPA 一定产出。
-
-### 本地
-
-```bash
-brew install xcodegen
-./build.sh          # 生成 Awaken.xcodeproj → Release → Awaken.ipa
-```
-
----
-
 ## 报告导出
 
 名单页底部有三个按钮，点击后**立即写入剪贴板**并弹出系统分享面板：
@@ -192,19 +126,6 @@ brew install xcodegen
 | 完整报告 | 时间 / 设备 / 系统 / 等级 / 风险分 / 每项的 ID、名称、权重、证据、原理、绕过 |
 | JSON | 结构化数据，`items` 数组里每个检测项一条，适合程序处理 |
 | 摘要 | 精简版，只列未通过项和证据，适合贴到聊天里 |
-
-```
-Awaken · 🔴 A 级 · 深度对抗 · 23/100 低风险
-iPhone X (iPhone10,3) / iOS 16.7.8
-通过 35 / 未通过 3
-
-❌ B1 无根路径探测
-   /var/jb、/var/jb/usr、/var/jb/usr/lib
-❌ B10 二进制加密状态
-   Mach-O 未加密（cryptid=0，非 App Store 分发）
-```
-
-JSON 里的 `version` 字段读自 `CFBundleShortVersionString`，不会和 App 版本脱节。
 
 ---
 
@@ -343,4 +264,4 @@ Awaken/
 
 ## License
 
-MIT。详见 [LICENSE](LICENSE)。
+[LICENSE](LICENSE)。
