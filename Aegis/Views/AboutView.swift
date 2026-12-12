@@ -13,7 +13,6 @@ struct AboutView: View {
     @ObservedObject private var l10n = L10n.shared
     @ObservedObject private var vault = PrefsVault.shared
 
-    @State private var showLogin = false
     @State private var showAdmin = false
     @State private var showAlert = false
     @State private var alertTitle = ""
@@ -31,7 +30,9 @@ struct AboutView: View {
                     appIcon
                     appTitle
                     infoCard
-                    adminRow
+                    if vault.active {
+                        adminRow
+                    }
                     MadeByFooter()
                 }
                 .padding(.horizontal, 16)
@@ -44,9 +45,6 @@ struct AboutView: View {
             .toolbarBackground(.hidden, for: .navigationBar)
         }
         .aegisTabBarStyle()
-        .sheet(isPresented: $showLogin) {
-            AdminLoginView()
-        }
         .sheet(isPresented: $showAdmin) {
             NavigationStack {
                 PrefsPanel()
@@ -195,26 +193,22 @@ struct AboutView: View {
 
     private var adminRow: some View {
         Button {
-            if vault.active {
-                showAdmin = true
-            } else {
-                showLogin = true
-            }
+            showAdmin = true
         } label: {
             HStack(spacing: 10) {
-                Image(systemName: vault.active ? "lock.open.fill" : "lock.fill")
+                Image(systemName: "lock.open.fill")
                     .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(vault.active ? AegisTheme.green : .white.opacity(0.22))
+                    .foregroundStyle(AegisTheme.green)
 
                 Text("Admin")
                     .font(.system(size: 12, weight: .medium, design: .rounded))
-                    .foregroundStyle(vault.active ? .white.opacity(0.75) : .white.opacity(0.28))
+                    .foregroundStyle(.white.opacity(0.75))
 
                 Spacer()
 
-                Text(vault.active ? l10n.t("已激活", "Active") : l10n.t("未激活", "Inactive"))
+                Text(l10n.t("已激活", "Active"))
                     .font(.system(size: 10.5, design: .rounded))
-                    .foregroundStyle(vault.active ? AegisTheme.green.opacity(0.8) : .white.opacity(0.22))
+                    .foregroundStyle(AegisTheme.green.opacity(0.8))
 
                 Image(systemName: "chevron.right")
                     .font(.system(size: 9, weight: .semibold))
@@ -301,110 +295,5 @@ struct AboutView: View {
             if x != y { return x > y }
         }
         return false
-    }
-}
-
-// MARK: - Admin 登录
-
-struct AdminLoginView: View {
-
-    @ObservedObject private var l10n = L10n.shared
-    @ObservedObject private var vault = PrefsVault.shared
-
-    @Environment(\.dismiss) private var dismiss
-    @State private var phrase = ""
-    @State private var key = ""
-    @State private var message: String?
-
-    var body: some View {
-        NavigationStack {
-            ZStack {
-                AegisBackground()
-
-                VStack(alignment: .leading, spacing: 14) {
-                    Text(l10n.t("Admin 激活", "Admin activation"))
-                        .font(.system(size: 22, weight: .bold, design: .rounded))
-                        .foregroundStyle(.white)
-
-                    Text(l10n.t("输入激活短语与密钥。", "Enter the activation phrase and key."))
-                        .font(.system(size: 12, design: .rounded))
-                        .foregroundStyle(.white.opacity(0.4))
-
-                    field(l10n.t("激活短语", "Phrase"), text: $phrase, secure: false)
-                    field(l10n.t("密钥", "Key"), text: $key, secure: true)
-
-                    if let message = message {
-                        Text(message)
-                            .font(.system(size: 12, design: .rounded))
-                            .foregroundStyle(AegisTheme.red)
-                    }
-
-                    Button {
-                        activate()
-                    } label: {
-                        Text(l10n.t("激活", "Activate"))
-                            .font(.system(size: 15, weight: .semibold, design: .rounded))
-                            .foregroundStyle(.white)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 13)
-                            .background(
-                                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                    .fill(AegisTheme.purple.opacity(0.7))
-                            )
-                    }
-                    .buttonStyle(.plain)
-                    .padding(.top, 4)
-
-                    Spacer()
-                }
-                .padding(22)
-            }
-            .navigationTitle("Admin")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbarBackground(.hidden, for: .navigationBar)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button(l10n.t("关闭", "Close")) { dismiss() }
-                        .foregroundStyle(.white.opacity(0.7))
-                }
-            }
-        }
-        .preferredColorScheme(.dark)
-    }
-
-    private func field(_ placeholder: String, text: Binding<String>, secure: Bool) -> some View {
-        Group {
-            if secure {
-                SecureField(placeholder, text: text)
-            } else {
-                TextField(placeholder, text: text)
-            }
-        }
-        .textFieldStyle(.plain)
-        .font(.system(size: 14, design: .monospaced))
-        .foregroundStyle(.white)
-        .padding(.horizontal, 13)
-        .padding(.vertical, 12)
-        .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(Color.white.opacity(0.07))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .stroke(Color.white.opacity(0.09), lineWidth: 1)
-                )
-        )
-        .autocorrectionDisabled(true)
-        .textInputAutocapitalization(.never)
-    }
-
-    private func activate() {
-        switch vault.evaluate(phrase, key) {
-        case .opened, .closed:
-            dismiss()
-        case .badKey:
-            message = l10n.t("密钥不正确", "Invalid key")
-        case .unknown:
-            message = l10n.t("激活短语不正确", "Invalid phrase")
-        }
     }
 }
