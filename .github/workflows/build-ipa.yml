@@ -7,13 +7,15 @@ on:
 
 concurrency:
   group: awaken-ipa-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
+
+permissions:
+  contents: write
 
 jobs:
   build:
     name: Build unsigned IPA
     # macos-12 已被 GitHub 下线，排队 24h 后自动 cancelled。
-    # 必须用当前在售的 runner 镜像。
     runs-on: macos-15
     timeout-minutes: 40
 
@@ -33,50 +35,29 @@ jobs:
           command -v xcodegen >/dev/null 2>&1 || brew install xcodegen
           xcodegen --version
 
-      - name: Generate Xcode project
-        run: |
-          xcodegen generate
-          xcodebuild -list -project Awaken.xcodeproj
-
-      - name: Build (unsigned)
+      - name: Build with build.sh
         run: |
           set -euo pipefail
-          xcodebuild \
-            -project Awaken.xcodeproj \
-            -scheme Awaken \
-            -configuration Release \
-            -sdk iphoneos \
-            -derivedDataPath build \
-            CODE_SIGN_IDENTITY="" \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGNING_ALLOWED=NO \
-            DEVELOPMENT_TEAM="" \
-            build
+          chmod +x build.sh
+          ./build.sh
 
-      - name: Verify app bundle
+      - name: Verify app bundle and IPA
         run: |
           set -euo pipefail
           APP="build/Build/Products/Release-iphoneos/Awaken.app"
           test -d "$APP"
+          test -f Awaken.ipa
           file "$APP/Awaken"
           lipo -info "$APP/Awaken"
           du -h "$APP/Awaken"
           /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist"
           /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Info.plist"
           /usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$APP/Info.plist"
-
-      - name: Package IPA
-        run: |
-          set -euo pipefail
-          APP="build/Build/Products/Release-iphoneos/Awaken.app"
-          rm -rf Payload Awaken.ipa
-          mkdir -p Payload
-          cp -R "$APP" Payload/Awaken.app
-          zip -qry Awaken.ipa Payload
           unzip -l Awaken.ipa | head -20
           ls -lh Awaken.ipa
 
-      - name: Upload IPA
+      - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
           name: Awaken-unsigned-ipa
@@ -91,3 +72,26 @@ jobs:
           name: Awaken-dSYM
           path: build/Build/Products/Release-iphoneos/*.dSYM
           retention-days: 7
+
+      - name: Publish GitHub Release
+        if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          VERSION=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' \
+            "build/Build/Products/Release-iphoneos/Awaken.app/Info.plist")
+          TAG="v${VERSION}"
+          echo "releasing $TAG"
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" Awaken.ipa --clobber
+          else
+            gh release create "$TAG" Awaken.ipa \
+              --title "Awaken ${TAG}" \
+              --notes-file .github/release-notes.md \
+              --target "$GITHUB_SHA"
+          fi
+
+          gh release view "$TAG" --json tagName,name,assets \
+            --jq '{tag: .tagName, name: .name, assets: [.assets[] | {name, size}]}'
