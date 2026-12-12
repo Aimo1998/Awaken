@@ -264,4 +264,4 @@ Awaken/
 
 ## License
 
-[LICENSE](LICENSE)。
+Awaken是根据[麻省理工许可证](LICENSE)授权
