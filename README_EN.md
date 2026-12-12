@@ -1,6 +1,6 @@
 Awaken
 
-[切换中文] (README_CN.md)
+[切换中文] (README.md)
 
 A purely local iOS jailbreak environment detection app. Three tabs at the bottom; scans automatically on launch, running all 38 checks in one pass, covering everything from traditional rooted jailbreaks to RootHide-level advanced hiding.
 
