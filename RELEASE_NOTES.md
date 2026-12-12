@@ -1,4 +1,4 @@
-## Aegis v1.2.1
+## Awaken v1.2.1
 
 iOS 越狱环境检测 —— **34 项检测，三级递进**，全程离线。
 
@@ -28,24 +28,24 @@ iOS 越狱环境检测 —— **34 项检测，三级递进**，全程离线。
 ### 配套改动
 
 - 权重 **405 → 503**
-- 新增 C 函数 `aegis_image_load_dylibs`，用于读取任意已加载映像的 `LC_LOAD_DYLIB`
+- 新增 C 函数 `awaken_image_load_dylibs`，用于读取任意已加载映像的 `LC_LOAD_DYLIB`
 - 34 项的中文名称、原理说明、绕过提示全部补齐英文
 
 ### 安装
 
 **deb（越狱设备，推荐）**
 ```bash
-dpkg -i Aegis.deb
+dpkg -i Awaken.deb
 ```
 `postinst` 自动完成 `ldid -S`、`chown`、`uicache`。
 
 **ipa（TrollStore / 自签）**
 ```bash
-unzip -o Aegis.ipa -d /tmp/aegis
-cp -R /tmp/aegis/Payload/Aegis.app /var/jb/Applications/
-chown -R root:wheel /var/jb/Applications/Aegis.app
-ldid -S /var/jb/Applications/Aegis.app/Aegis
-uicache -p /var/jb/Applications/Aegis.app
+unzip -o Awaken.ipa -d /tmp/aegis
+cp -R /tmp/aegis/Payload/Awaken.app /var/jb/Applications/
+chown -R root:wheel /var/jb/Applications/Awaken.app
+ldid -S /var/jb/Applications/Awaken.app/Awaken
+uicache -p /var/jb/Applications/Awaken.app
 ```
 
 ### 要求

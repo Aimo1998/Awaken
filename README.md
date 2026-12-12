@@ -1,8 +1,8 @@
-## Aegis
+## Awaken
 
 [Click me to switch English.](README_EN.md)
 
-> 一个纯本地的 iOS 越狱环境检测 App —— 三级递进，34 项检测，覆盖从传统有根越狱到 RootHide 级别的高级隐藏。
+> 一个纯本地的 iOS 越狱环境检测 App —— 三级递进，38 项检测，覆盖从传统有根越狱到 RootHide 级别的高级隐藏。
 
 **全程离线运行，不联网、不上传任何数据。**
 
@@ -23,15 +23,15 @@
 - **零第三方依赖**：纯 SwiftUI + Darwin + DeviceCheck
 - **报告导出**：纯文本 / JSON / 摘要三种格式，点击即复制到剪贴板并弹系统分享面板
 - **单项重测**：结果页展开任意未通过项，可只重跑这一项，报告原地更新
-- **中英双语**：34 项检测的名称、原理、绕过说明全部双语，运行时切换无需重启
+- **中英双语**：38 项检测的名称、原理、绕过说明全部双语，运行时切换无需重启
 - **系统信息诊断页**：把所有检测依赖的底层返回值（sysctl / csops / lstat-vs-syscall / 挂载表 / 进程表）原样列出，便于核对判定是否准确
-- **底层全走 C shim**：`fork` / `ptrace` / `_dyld_*` / `getfsstat` 在 Swift 里被标 unavailable 或签名难对齐，统一由 `AegisShim.c` 封装
+- **底层全走 C shim**：`fork` / `ptrace` / `_dyld_*` / `getfsstat` 在 Swift 里被标 unavailable 或签名难对齐，统一由 `AwakenShim.c` 封装
 
 ---
 
 ## 检测项矩阵
 
-### 🔵 C 级 · 基础特征（6 项）
+### 🔵 C 级 · 基础特征（7 项）
 
 | ID | 检测项 | 实现要点 |
 |---|---|---|
@@ -41,8 +41,9 @@
 | C4 | 环境变量审查 | `DYLD_INSERT_LIBRARIES` / `DYLD_FRAMEWORK_PATH` 等 8 个变量，判断是否含非系统路径 |
 | C5 | 模拟器与硬件指纹 | `TARGET_OS_SIMULATOR` + `hw.machine` + Secure Enclave / 生物识别硬件存在性 |
 | C6 | 区域与系统一致性 | `NSLocale` 区域码合法性、区域/语言矛盾组合、时区是否匹配 |
+| C7 | 父进程链校验 | `getppid()` + 父进程名，应为 launchd；debugserver / jailbreakd / frida 接管即异常 |
 
-### 🟡 B 级 · 现代无根与注入（14 项）
+### 🟡 B 级 · 现代无根与注入（16 项）
 
 | ID | 检测项 | 实现要点 |
 |---|---|---|
@@ -60,8 +61,10 @@
 | B12 | 本地服务端口 | 扫 22 / 1337 / 4444 / 8080 / 9090 / 31337 / 27042-27044 |
 | B13 | 注入过滤不一致性 | 挂载表有 `/var/jb`，dyld 中却无 ellekit/substrate |
 | B14 | 屏蔽插件特征 | 匹配 noJailbreak / Shadow / Choicy / HBIDHook / Liberty / vnodebypass / A-Bypass / FlyJB 等 14 个 |
+| B15 | 映像来源白名单 | 已加载映像必须位于系统目录、preboot 或 App 容器，`/Library`、`/var/mobile`、`/tmp`、`/var/jb` 下的 dylib 一律可疑 |
+| B16 | 越狱守护进程文件 | 列举 LaunchDaemons / LaunchAgents，匹配 cydia、substrate、ellekit、dopamine 等文件名 |
 
-### 🔴 A 级 · 深度对抗与底层校验（14 项）
+### 🔴 A 级 · 深度对抗与底层校验（15 项）
 
 | ID | 检测项 | 实现要点 |
 |---|---|---|
@@ -79,6 +82,7 @@
 | A12 | 插件列表完整性 | TweakInject 目录存在但零 tweak 加载 |
 | A13 | RootHide 路径熵值 | 对含 `jb` 的挂载点算香农熵，>4.3 判随机化命名 |
 | A14 | Rootful 路径残留 | 解析各 dylib 的 `LC_LOAD_DYLIB`，找 `/Library/MobileSubstrate` 等旧路径 |
+| A15 | 主程序段与入口校验 | 解析 `__TEXT` 的 initprot/maxprot 与 `LC_MAIN` 入口偏移，检出代码段可写或入口越界 |
 
 ---
 
@@ -87,31 +91,31 @@
 ### 方式一：deb（越狱设备，推荐）
 
 ```bash
-dpkg -i Aegis.deb
+dpkg -i Awaken.deb
 ```
 
 `postinst` 自动完成：
 
 ```bash
-ldid -S /var/jb/Applications/Aegis.app/Aegis   # ad-hoc 签名
-chown -R root:wheel /var/jb/Applications/Aegis.app
-uicache -p /var/jb/Applications/Aegis.app      # 刷新图标
+ldid -S /var/jb/Applications/Awaken.app/Awaken   # ad-hoc 签名
+chown -R root:wheel /var/jb/Applications/Awaken.app
+uicache -p /var/jb/Applications/Awaken.app      # 刷新图标
 ```
 
 卸载：
 
 ```bash
-dpkg -r com.aegis.detector
+dpkg -r com.awaken.detector
 ```
 
 ### 方式二：ipa（TrollStore / 自签）
 
 ```bash
-unzip -o Aegis.ipa -d /tmp/aegis
-cp -R /tmp/aegis/Payload/Aegis.app /var/jb/Applications/
-chown -R root:wheel /var/jb/Applications/Aegis.app
-ldid -S /var/jb/Applications/Aegis.app/Aegis
-uicache -p /var/jb/Applications/Aegis.app
+unzip -o Awaken.ipa -d /tmp/aegis
+cp -R /tmp/aegis/Payload/Awaken.app /var/jb/Applications/
+chown -R root:wheel /var/jb/Applications/Awaken.app
+ldid -S /var/jb/Applications/Awaken.app/Awaken
+uicache -p /var/jb/Applications/Awaken.app
 ```
 
 或直接把 ipa 丢给 TrollStore。
@@ -131,7 +135,7 @@ uicache -p /var/jb/Applications/Aegis.app
 | 摘要 | 精简版，只列未通过项和证据，适合贴到聊天里 |
 
 ```
-Aegis · 🟡 B 级 · 动态环境 · 23/100 低风险
+Awaken · 🟡 B 级 · 动态环境 · 23/100 低风险
 iPhone X (iPhone10,3) / iOS 16.7.8
 通过 9 / 未通过 3
 
@@ -172,7 +176,7 @@ Failed on both · 3
 
 ## 风险评分
 
-34 项检测各有权重（合计 **503 分**），命中项权重按比例换算成 0–100 的风险分：
+38 项检测各有权重（合计 **552 分**），命中项权重按比例换算成 0–100 的风险分：
 
 | 分数 | 等级 | 含义 |
 |---|---|---|
@@ -247,16 +251,16 @@ Failed on both · 3
 ## 目录结构
 
 ```
-Aegis/
+Awaken/
 ├── project.yml                      # XcodeGen 工程定义
 ├── build.sh                         # 本地一键构建
 ├── codemagic.yaml                   # Codemagic CI（产出 deb + ipa）
 ├── .github/workflows/build-ipa.yml  # GitHub Actions
-└── Aegis/
-    ├── AegisApp.swift
+└── Awaken/
+    ├── AwakenApp.swift
     ├── Info.plist                   # 含 LSApplicationQueriesSchemes
-    ├── AegisShim.h / .c             # syscall / ptrace / dyld / 进程表封装
-    ├── Aegis-Bridging-Header.h
+    ├── AwakenShim.h / .c             # syscall / ptrace / dyld / 进程表封装
+    ├── Awaken-Bridging-Header.h
     ├── Assets.xcassets/AppIcon.appiconset/
     ├── Detector/
     │   ├── Models.swift             # 检测项模型 + 结果聚合 + 风险评分

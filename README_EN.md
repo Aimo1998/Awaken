@@ -1,4 +1,4 @@
-# Aegis
+# Awaken
 
 [点击切换到中文](README.md)
 
@@ -22,7 +22,7 @@
 - **IMP provenance check**: resolves key selectors' IMPs back through `dladdr` to detect methods redirected into dylibs under jailbreak paths
 - **Zero third-party dependencies**: pure SwiftUI + Darwin + DeviceCheck
 - **System info diagnostics page**: dumps every low-level value the checks rely on (sysctl / csops / lstat-vs-syscall / mount table / process table) so verdicts can be verified against reality
-- **All low-level calls go through a C shim**: `fork` / `ptrace` / `_dyld_*` / `getfsstat` are either marked unavailable in Swift or have signatures that are painful to match — all wrapped in `AegisShim.c`
+- **All low-level calls go through a C shim**: `fork` / `ptrace` / `_dyld_*` / `getfsstat` are either marked unavailable in Swift or have signatures that are painful to match — all wrapped in `AwakenShim.c`
 
 ---
 
@@ -67,31 +67,31 @@
 ### Option 1: deb (jailbroken device, recommended)
 
 ```bash
-dpkg -i Aegis.deb
+dpkg -i Awaken.deb
 ```
 
 `postinst` handles everything:
 
 ```bash
-ldid -S /var/jb/Applications/Aegis.app/Aegis   # ad-hoc sign
-chown -R root:wheel /var/jb/Applications/Aegis.app
-uicache -p /var/jb/Applications/Aegis.app      # refresh icon cache
+ldid -S /var/jb/Applications/Awaken.app/Awaken   # ad-hoc sign
+chown -R root:wheel /var/jb/Applications/Awaken.app
+uicache -p /var/jb/Applications/Awaken.app      # refresh icon cache
 ```
 
 Uninstall:
 
 ```bash
-dpkg -r com.aegis.detector
+dpkg -r com.awaken.detector
 ```
 
 ### Option 2: ipa (TrollStore / self-signing)
 
 ```bash
-unzip -o Aegis.ipa -d /tmp/aegis
-cp -R /tmp/aegis/Payload/Aegis.app /var/jb/Applications/
-chown -R root:wheel /var/jb/Applications/Aegis.app
-ldid -S /var/jb/Applications/Aegis.app/Aegis
-uicache -p /var/jb/Applications/Aegis.app
+unzip -o Awaken.ipa -d /tmp/aegis
+cp -R /tmp/aegis/Payload/Awaken.app /var/jb/Applications/
+chown -R root:wheel /var/jb/Applications/Awaken.app
+ldid -S /var/jb/Applications/Awaken.app/Awaken
+uicache -p /var/jb/Applications/Awaken.app
 ```
 
 Or simply hand the ipa to TrollStore.
@@ -168,17 +168,17 @@ In Swift these symbols are either `unavailable` or have signatures that are pain
 | `getfsstat()` | Array pointers and tuple rebinding are easy to get wrong |
 | `csops()` | Private syscall, no libc wrapper |
 
-All wrapped in `AegisShim.c`; the Swift side only calls simple interfaces:
+All wrapped in `AwakenShim.c`; the Swift side only calls simple interfaces:
 
 ```c
-int  aegis_dyld_image_count(void);
-const char *aegis_dyld_image_name(int index);
-int  aegis_ptrace_deny_attach(void);
-int  aegis_fork_raw(void);
-int  aegis_mount_points(char *out, size_t outSize);
-int  aegis_list_process_names(char *out, size_t outSize);
-int  aegis_csops(uint32_t pid, uint32_t ops, void *useraddr, uint32_t usersize);
-bool aegis_read_bootargs(char *buf, size_t bufSize, size_t *outLen);
+int  awaken_dyld_image_count(void);
+const char *awaken_dyld_image_name(int index);
+int  awaken_ptrace_deny_attach(void);
+int  awaken_fork_raw(void);
+int  awaken_mount_points(char *out, size_t outSize);
+int  awaken_list_process_names(char *out, size_t outSize);
+int  awaken_csops(uint32_t pid, uint32_t ops, void *useraddr, uint32_t usersize);
+bool awaken_read_bootargs(char *buf, size_t bufSize, size_t *outLen);
 ```
 
 ### Why timing attacks work
@@ -205,17 +205,17 @@ Only like-for-like comparisons are used (lstat vs lstat). Comparing `lstat` agai
 ## Project Structure
 
 ```
-Aegis/
+Awaken/
 ├── project.yml                      # XcodeGen project definition
 ├── build.sh                         # Local one-shot build
 ├── codemagic.yaml                   # Codemagic CI (produces deb + ipa)
 ├── release.sh                       # One-command GitHub release
 ├── .github/workflows/build-ipa.yml  # GitHub Actions
-└── Aegis/
-    ├── AegisApp.swift
+└── Awaken/
+    ├── AwakenApp.swift
     ├── Info.plist                   # Includes LSApplicationQueriesSchemes
-    ├── AegisShim.h / .c             # syscall / ptrace / dyld / process table shims
-    ├── Aegis-Bridging-Header.h
+    ├── AwakenShim.h / .c             # syscall / ptrace / dyld / process table shims
+    ├── Awaken-Bridging-Header.h
     ├── Assets.xcassets/AppIcon.appiconset/
     ├── Detector/
     │   ├── Models.swift             # Check model + aggregation + risk scoring
@@ -240,25 +240,25 @@ Aegis/
 
 ## Releasing
 
-Release names follow a fixed format: **`Aegis v<version>`** (e.g. `Aegis v1.2.0`), with tag `v<version>`.
+Release names follow a fixed format: **`Awaken v<version>`** (e.g. `Awaken v1.2.0`), with tag `v<version>`.
 
 One command:
 
 ```bash
 export GH_TOKEN=<a PAT with repo scope>
-./release.sh 1.2.0 build/Aegis.deb build/Aegis.ipa
+./release.sh 1.2.0 build/Awaken.deb build/Awaken.ipa
 ```
 
 The script will:
 
-1. Create a release named `Aegis v1.2.0` with tag `v1.2.0`
-2. Upload `Aegis.deb` and `Aegis.ipa`
+1. Create a release named `Awaken v1.2.0` with tag `v1.2.0`
+2. Upload `Awaken.deb` and `Awaken.ipa`
 3. Print the release page URL
 
 To supply custom notes, pass a Markdown file as the fourth argument:
 
 ```bash
-./release.sh 1.2.0 build/Aegis.deb build/Aegis.ipa RELEASE_NOTES.md
+./release.sh 1.2.0 build/Awaken.deb build/Awaken.ipa RELEASE_NOTES.md
 ```
 
 ---

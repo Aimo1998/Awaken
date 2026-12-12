@@ -1,23 +1,23 @@
 #!/bin/bash
 #
-# Aegis 发布脚本
+# Awaken 发布脚本
 #
 # 用法:
 #   ./release.sh <版本号> <deb路径> <ipa路径> [说明文件]
 #
 # 示例:
-#   ./release.sh 1.2.0 build/Aegis.deb build/Aegis.ipa
-#   ./release.sh 1.2.0 build/Aegis.deb build/Aegis.ipa RELEASE_NOTES.md
+#   ./release.sh 1.2.0 build/Awaken.deb build/Awaken.ipa
+#   ./release.sh 1.2.0 build/Awaken.deb build/Awaken.ipa RELEASE_NOTES.md
 #
-# 发行版命名固定为:  Aegis v<版本号>
-# 例如  Aegis v1.2.0
+# 发行版命名固定为:  Awaken v<版本号>
+# 例如  Awaken v1.2.0
 #
 # 需要环境变量 GH_TOKEN（有 repo 权限的 GitHub PAT）
 
 set -euo pipefail
 
 OWNER="Aimo1998"
-REPO="Aegis"
+REPO="Awaken"
 
 VERSION="${1:-}"
 DEB="${2:-}"
@@ -26,7 +26,7 @@ NOTES_FILE="${4:-}"
 
 if [ -z "$VERSION" ] || [ -z "$DEB" ] || [ -z "$IPA" ]; then
     echo "用法: ./release.sh <版本号> <deb路径> <ipa路径> [说明文件]"
-    echo "示例: ./release.sh 1.2.0 build/Aegis.deb build/Aegis.ipa"
+    echo "示例: ./release.sh 1.2.0 build/Awaken.deb build/Awaken.ipa"
     exit 1
 fi
 
@@ -36,7 +36,7 @@ if [ -z "${GH_TOKEN:-}" ]; then
 fi
 
 TAG="v${VERSION}"
-NAME="Aegis v${VERSION}"
+NAME="Awaken v${VERSION}"
 
 [ -f "$DEB" ] || { echo "找不到 deb: $DEB"; exit 1; }
 [ -f "$IPA" ] || { echo "找不到 ipa: $IPA"; exit 1; }
@@ -53,16 +53,16 @@ iOS 越狱环境检测工具 —— 17 项检测 + 5 个功能模块，全程离
 
 **deb（越狱设备，推荐）**
 \`\`\`bash
-dpkg -i Aegis.deb
+dpkg -i Awaken.deb
 \`\`\`
 
 **ipa（TrollStore / 自签）**
 \`\`\`bash
-unzip -o Aegis.ipa -d /tmp/aegis
-cp -R /tmp/aegis/Payload/Aegis.app /var/jb/Applications/
-chown -R root:wheel /var/jb/Applications/Aegis.app
-ldid -S /var/jb/Applications/Aegis.app/Aegis
-uicache -p /var/jb/Applications/Aegis.app
+unzip -o Awaken.ipa -d /tmp/awaken
+cp -R /tmp/awaken/Payload/Awaken.app /var/jb/Applications/
+chown -R root:wheel /var/jb/Applications/Awaken.app
+ldid -S /var/jb/Applications/Awaken.app/Awaken
+uicache -p /var/jb/Applications/Awaken.app
 \`\`\`
 
 ### 要求

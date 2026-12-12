@@ -1,4 +1,4 @@
-name: Build Aegis IPA
+name: Build Awaken IPA
 
 on:
   push:
@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: aegis-ipa-${{ github.ref }}
+  group: awaken-ipa-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -36,14 +36,14 @@ jobs:
       - name: Generate Xcode project
         run: |
           xcodegen generate
-          xcodebuild -list -project Aegis.xcodeproj
+          xcodebuild -list -project Awaken.xcodeproj
 
       - name: Build (unsigned)
         run: |
           set -euo pipefail
           xcodebuild \
-            -project Aegis.xcodeproj \
-            -scheme Aegis \
+            -project Awaken.xcodeproj \
+            -scheme Awaken \
             -configuration Release \
             -sdk iphoneos \
             -derivedDataPath build \
@@ -56,11 +56,11 @@ jobs:
       - name: Verify app bundle
         run: |
           set -euo pipefail
-          APP="build/Build/Products/Release-iphoneos/Aegis.app"
+          APP="build/Build/Products/Release-iphoneos/Awaken.app"
           test -d "$APP"
-          file "$APP/Aegis"
-          lipo -info "$APP/Aegis"
-          du -h "$APP/Aegis"
+          file "$APP/Awaken"
+          lipo -info "$APP/Awaken"
+          du -h "$APP/Awaken"
           /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist"
           /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist"
           /usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$APP/Info.plist"
@@ -68,19 +68,19 @@ jobs:
       - name: Package IPA
         run: |
           set -euo pipefail
-          APP="build/Build/Products/Release-iphoneos/Aegis.app"
-          rm -rf Payload Aegis.ipa
+          APP="build/Build/Products/Release-iphoneos/Awaken.app"
+          rm -rf Payload Awaken.ipa
           mkdir -p Payload
-          cp -R "$APP" Payload/Aegis.app
-          zip -qry Aegis.ipa Payload
-          unzip -l Aegis.ipa | head -20
-          ls -lh Aegis.ipa
+          cp -R "$APP" Payload/Awaken.app
+          zip -qry Awaken.ipa Payload
+          unzip -l Awaken.ipa | head -20
+          ls -lh Awaken.ipa
 
       - name: Upload IPA
         uses: actions/upload-artifact@v4
         with:
-          name: Aegis-unsigned-ipa
-          path: Aegis.ipa
+          name: Awaken-unsigned-ipa
+          path: Awaken.ipa
           retention-days: 30
 
       - name: Upload dSYM
@@ -88,6 +88,6 @@ jobs:
         continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
-          name: Aegis-dSYM
+          name: Awaken-dSYM
           path: build/Build/Products/Release-iphoneos/*.dSYM
           retention-days: 7

@@ -1,15 +1,15 @@
 workflows:
-  aegis-unsigned-ipa:
-    name: Aegis DEB + IPA
+  awaken-unsigned-ipa:
+    name: Awaken DEB + IPA
     instance_type: mac_mini_m2
     max_build_duration: 40
     environment:
       xcode: latest
       vars:
-        XCODE_SCHEME: Aegis
-        XCODE_PROJECT: Aegis.xcodeproj
-        APP_NAME: Aegis
-        BUNDLE_ID: com.aegis.detector
+        XCODE_SCHEME: Awaken
+        XCODE_PROJECT: Awaken.xcodeproj
+        APP_NAME: Awaken
+        BUNDLE_ID: com.awaken.detector
     cache:
       cache_paths:
         - ~/Library/Caches/Homebrew
@@ -93,7 +93,7 @@ workflows:
           cat > pkg/DEBIAN/control <<CTRL
           Package: ${BUNDLE_ID}
           Name: ${APP_NAME}
-          Version: 1.2.2
+          Version: 2.0.1
           Architecture: iphoneos-arm64
           Maintainer: Aimo1998
           Author: Aimo1998
@@ -105,25 +105,25 @@ workflows:
           #!/bin/bash
           set -u
           JB="/var/jb"; [ -d "$JB" ] || JB=""
-          APP="$JB/Applications/Aegis.app"
-          echo "[Aegis] install to $APP"
-          if [ -f "$APP/Aegis" ]; then
+          APP="$JB/Applications/Awaken.app"
+          echo "[Awaken] install to $APP"
+          if [ -f "$APP/Awaken" ]; then
               LDID=""
               for p in "$JB/usr/bin/ldid" /usr/bin/ldid "$JB/usr/local/bin/ldid"; do
                   [ -x "$p" ] && { LDID="$p"; break; }
               done
               if [ -n "$LDID" ]; then
-                  "$LDID" -S "$APP/Aegis" && echo "[Aegis] signed"
+                  "$LDID" -S "$APP/Awaken" && echo "[Awaken] signed"
               else
-                  echo "[Aegis] warning: ldid not found"
+                  echo "[Awaken] warning: ldid not found"
               fi
               chown -R root:wheel "$APP" 2>/dev/null
-              chmod 0755 "$APP/Aegis"
+              chmod 0755 "$APP/Awaken"
           fi
           if command -v uicache >/dev/null 2>&1; then
               uicache -p "$APP" >/dev/null 2>&1 || true
           fi
-          echo "[Aegis] done"
+          echo "[Awaken] done"
           exit 0
           POST
 
@@ -136,6 +136,6 @@ workflows:
           ls -lh "${APP_NAME}.deb"
 
     artifacts:
-      - Aegis.ipa
-      - Aegis.deb
-      - build/Build/Products/Release-iphoneos/Aegis.app.dSYM
+      - Awaken.ipa
+      - Awaken.deb
+      - build/Build/Products/Release-iphoneos/Awaken.app.dSYM
