@@ -5,39 +5,42 @@ on:
     branches: [ main, master ]
   workflow_dispatch:
 
+concurrency:
+  group: aegis-ipa-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     name: Build unsigned IPA
-    runs-on: macos-12
-    timeout-minutes: 30
+    # macos-12 已被 GitHub 下线，排队 24h 后自动 cancelled。
+    # 必须用当前在售的 runner 镜像。
+    runs-on: macos-15
+    timeout-minutes: 40
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Show Xcode version
-        run: xcodebuild -version
+      - name: Show toolchain
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          sw_vers
 
       - name: Install XcodeGen
-        run: brew install xcodegen
+        run: |
+          export HOMEBREW_NO_AUTO_UPDATE=1
+          command -v xcodegen >/dev/null 2>&1 || brew install xcodegen
+          xcodegen --version
 
       - name: Generate Xcode project
-        run: xcodegen generate
+        run: |
+          xcodegen generate
+          xcodebuild -list -project Aegis.xcodeproj
 
       - name: Build (unsigned)
         run: |
-          set -o pipefail
-          xcodebuild \
-            -project Aegis.xcodeproj \
-            -scheme Aegis \
-            -configuration Release \
-            -sdk iphoneos \
-            -derivedDataPath build \
-            CODE_SIGN_IDENTITY="" \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGNING_ALLOWED=NO \
-            DEVELOPMENT_TEAM="" \
-            build | xcpretty || \
+          set -euo pipefail
           xcodebuild \
             -project Aegis.xcodeproj \
             -scheme Aegis \
@@ -50,13 +53,28 @@ jobs:
             DEVELOPMENT_TEAM="" \
             build
 
+      - name: Verify app bundle
+        run: |
+          set -euo pipefail
+          APP="build/Build/Products/Release-iphoneos/Aegis.app"
+          test -d "$APP"
+          file "$APP/Aegis"
+          lipo -info "$APP/Aegis"
+          du -h "$APP/Aegis"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$APP/Info.plist"
+
       - name: Package IPA
         run: |
-          APP_PATH="build/Build/Products/Release-iphoneos/Aegis.app"
-          ls -la "$APP_PATH"
+          set -euo pipefail
+          APP="build/Build/Products/Release-iphoneos/Aegis.app"
+          rm -rf Payload Aegis.ipa
           mkdir -p Payload
-          cp -R "$APP_PATH" Payload/
-          zip -qr Aegis.ipa Payload
+          cp -R "$APP" Payload/Aegis.app
+          zip -qry Aegis.ipa Payload
+          unzip -l Aegis.ipa | head -20
+          ls -lh Aegis.ipa
 
       - name: Upload IPA
         uses: actions/upload-artifact@v4
@@ -65,7 +83,7 @@ jobs:
           path: Aegis.ipa
           retention-days: 30
 
-      - name: Upload dSYM (optional)
+      - name: Upload dSYM
         if: always()
         continue-on-error: true
         uses: actions/upload-artifact@v4
