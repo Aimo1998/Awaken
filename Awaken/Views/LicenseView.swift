@@ -60,7 +60,7 @@ struct LicenseView: View {
                             .fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity, alignment: .leading)
 
-                        Text("https://github.com/Aimo1998/Aegis")
+                        Text("https://github.com/Aimo1998/Awaken")
                             .font(.system(size: 10.5, design: .monospaced))
                             .foregroundStyle(AwakenTheme.purpleSoft.opacity(0.7))
                     }

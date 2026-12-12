@@ -69,26 +69,13 @@ struct AboutView: View {
     // MARK: - 图标与名称
 
     private var appIcon: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 30, style: .continuous)
-                .fill(
-                    LinearGradient(
-                        colors: [
-                            Color(red: 0.62, green: 0.40, blue: 1.0),
-                            Color(red: 0.34, green: 0.16, blue: 0.72)
-                        ],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                )
-                .frame(width: 124, height: 124)
-                .shadow(color: AwakenTheme.purple.opacity(0.5), radius: 24, x: 0, y: 10)
-
-            Image(systemName: "shield.lefthalf.filled")
-                .font(.system(size: 58, weight: .semibold))
-                .foregroundStyle(.white)
-        }
-        .padding(.top, 6)
+        Image("AppIconImage")
+            .resizable()
+            .interpolation(.high)
+            .frame(width: 124, height: 124)
+            .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+            .shadow(color: AwakenTheme.purple.opacity(0.5), radius: 24, x: 0, y: 10)
+            .padding(.top, 6)
     }
 
     private var appTitle: some View {
@@ -262,7 +249,7 @@ struct AboutView: View {
         checking = true
 
         let current = version
-        guard let url = URL(string: "https://api.github.com/repos/Aimo1998/Aegis/releases/latest") else {
+        guard let url = URL(string: "https://api.github.com/repos/Aimo1998/Awaken/releases/latest") else {
             checking = false
             return
         }
